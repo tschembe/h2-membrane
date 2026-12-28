@@ -1,0 +1,19 @@
+# H₂ separation through a pure-iron membrane
+
+    .venv/bin/python app.py            # start the GUI
+    .venv/bin/python -m pytest -q      # check the model
+
+`model.py` holds the physics, `app.py` the window. The equations are explained in [MODEL.md](MODEL.md).
+
+**Model:** flat α-Fe sheet, Sieverts' law at both faces, 1D Fick diffusion inside.
+The sheet starts in equilibrium with the permeate; the feed opens at t = 0.
+
+**Data:** pure iron, 500–900 K, 0.01–0.7 MPa (Gadgeel & Johnson, tabulated in
+[Sandia Technical Reference 1100, Table 2.1](https://www.sandia.gov/app/uploads/sites/158/2021/12/1100TechRef_FeCMn.pdf)).
+
+**Assumptions**
+- Only H₂ passes; the iron is dense and has no pinholes or leaks.
+- Other gases only dilute H₂. Surface poisoning is the manual "Blocked surface" setting.
+- Feed composition is constant (large feed flow, no depletion along the sheet).
+- Ideal gases, no hydrogen trapping, no slow surface reactions.
+- Oxidation and sulfide warnings use approximate thermodynamics: indicators only.
