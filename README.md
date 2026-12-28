@@ -3,7 +3,8 @@
     .venv/bin/python app.py            # start the GUI
     .venv/bin/python -m pytest -q      # check the model
 
-`model.py` holds the physics, `app.py` the window. The equations are explained in [MODEL.md](MODEL.md).
+`model.py` holds the physics, `app.py` the main window, `diagram.py` the
+"New diagram…" button (choose x, y and graph type). The equations are explained in [MODEL.md](MODEL.md).
 
 **Model:** flat α-Fe sheet, Sieverts' law at both faces, 1D Fick diffusion inside.
 The sheet starts in equilibrium with the permeate; the feed opens at t = 0.

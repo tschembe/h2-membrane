@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QGroupBox, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton,
     QScrollArea, QSlider, QVBoxLayout, QWidget)
 
+from diagram import DiagramDialog, DiagramWindow
 from model import (GASES, NM3_PER_MOL, Conditions, Membrane, diffusivity,
                    permeability, warnings)
 
@@ -202,6 +203,7 @@ class Window(QMainWindow):
         self.setWindowTitle("H₂ separation through an iron membrane")
         self.sim = Membrane(Conditions())
         self.running = True
+        self.diagrams = []
         self.view = MembraneView(self.sim)
 
         root = QWidget()
@@ -272,6 +274,9 @@ class Window(QMainWindow):
         for b in (self.play, restart, export):
             row.addWidget(b)
         form.addRow(row)
+        new = QPushButton("New diagram…")
+        new.clicked.connect(self.new_diagram)
+        form.addRow(new)
         col.addWidget(box)
 
         box = QGroupBox("Results")
@@ -347,12 +352,15 @@ class Window(QMainWindow):
             self.restart()
         else:
             self.refresh()
+        for d in self.diagrams:
+            d.refresh()
 
     def restart(self):
         self.sim.reset()
         self.hist = []
         self.view.reset()
         self.refresh()
+        self.refresh_live_diagrams()
 
     def toggle(self):
         self.running = not self.running
@@ -369,6 +377,7 @@ class Window(QMainWindow):
         del self.hist[:-15 * Membrane.STEPS_PER_LAG]
         self.view.advance(1 / FPS, speed)
         self.refresh()
+        self.refresh_live_diagrams()
 
     def refresh(self):
         s, k = self.sim, self.sim.cond
@@ -403,6 +412,23 @@ class Window(QMainWindow):
             ("Flux now / steady", reached)]
         self.results.setText("<table>" + "".join(
             f"<tr><td>{a}&nbsp;&nbsp;</td><td>{b}</td></tr>" for a, b in rows) + "</table>")
+
+    def new_diagram(self):
+        dialog = DiagramDialog(self)
+        if dialog.exec():
+            self.add_diagram(*dialog.choice())
+
+    def add_diagram(self, x, y, kind):
+        d = DiagramWindow(x, y, kind, self)
+        self.diagrams.append(d)
+        d.destroyed.connect(lambda *_: self.diagrams.remove(d))
+        d.show()
+        return d
+
+    def refresh_live_diagrams(self):
+        for d in self.diagrams:
+            if d.live:
+                d.refresh()
 
     def export(self):
         path, _ = QFileDialog.getSaveFileName(self, "Export", "flux.csv", "CSV (*.csv)")
