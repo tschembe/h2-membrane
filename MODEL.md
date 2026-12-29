@@ -1,6 +1,7 @@
 # Model and mathematics
 
-Hydrogen passes through a flat, dense sheet of pure iron (α-Fe). Other gases cannot.
+Hydrogen passes through a flat, dense metal sheet. Other gases cannot. The text uses
+iron (α-Fe), the default; palladium and custom materials use the same equations.
 The code is in `model.py`.
 
 ## 1. What happens physically
@@ -79,6 +80,15 @@ Measured for pure iron at 500–900 K (227–627 °C) and 0.01–0.7 MPa. Source
 and Johnson, listed in the
 [Sandia Technical Reference 1100, Table 2.1](https://www.sandia.gov/app/uploads/sites/158/2021/12/1100TechRef_FeCMn.pdf).
 The table uses MPa^0.5; values here are divided by 1000 to get Pa^0.5.
+
+**Palladium.** $P_0$ = 1.92 × 10⁻⁷ mol/(m·s·Pa^0.5), $E_P$ = 13.81 kJ/mol, measured at
+623–1173 K and up to 27.6 bar (Morreale et al., J. Membr. Sci., 2003, fit with exponent
+0.5). $D_0$ = 2.40 × 10⁻⁷ m²/s, $E_D$ = 21.6 kJ/mol (Hagi, Mater. Trans. JIM 31, 1990,
+842), measured at 278–333 K and extrapolated. $S = P/D$ gives $S_0$ = 0.8 and
+$E_S$ = −7.79 kJ/mol. The steady flux depends only on $P$; the time lag depends on $D$.
+
+**Custom material.** Enter $D_0$, $E_D$, $S_0$ and $E_S$. For a constant value, set the
+energy to 0. $S$ counts H₂ molecules: if your source counts H atoms, divide by 2.
 
 ## 5. Numerical solution
 

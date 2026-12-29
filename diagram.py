@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout,
                                QVBoxLayout, QWidget)
 
-from model import NM3_PER_MOL, diffusivity, permeability, solubility
+from units import FRACTION
 
 
 def with_h2(k, percent):
@@ -17,57 +17,64 @@ def with_h2(k, percent):
     return replace(k, feed={"H2": percent, **{g: v * scale for g, v in others.items()}})
 
 
-# x quantities that are swept: label -> (low, high, log axis, conditions at value)
+# All values are SI; the window converts them to the chosen units.
+# x quantities that are swept: name -> (unit type, low, high, log axis, conditions at value)
 SWEEPS = {
-    "Temperature (°C)": (100, 900, False, lambda k, v: replace(k, T=v + 273.15)),
-    "Feed pressure (bar)": (1, 50, False, lambda k, v: replace(k, p_feed=v * 1e5)),
-    "Permeate pressure (bar)": (0.01, 10, False, lambda k, v: replace(k, p_perm=v * 1e5)),
-    "Thickness (µm)": (10, 5000, True, lambda k, v: replace(k, thickness=v * 1e-6)),
-    "H₂ in feed (%)": (0, 100, False, with_h2),
-    "Blocked surface (%)": (0, 99, False, lambda k, v: replace(k, blocked=v / 100)),
+    "Temperature": ("Temperature", 373.15, 1173.15, False, lambda k, v: replace(k, T=v)),
+    "Feed pressure": ("Pressure", 1e5, 50e5, False, lambda k, v: replace(k, p_feed=v)),
+    "Permeate pressure": ("Pressure", 1e3, 10e5, False, lambda k, v: replace(k, p_perm=v)),
+    "Thickness": ("Thickness", 10e-6, 5e-3, True, lambda k, v: replace(k, thickness=v)),
+    "H₂ in feed": (FRACTION, 0, 1, False, lambda k, v: with_h2(k, 100 * v)),
+    "Blocked surface": (FRACTION, 0, 0.99, False, lambda k, v: replace(k, blocked=v)),
 }
-# y quantities for a sweep: label -> f(conditions, area in m2)
+# y quantities for a sweep: name -> (unit type, f(conditions, area))
 SWEEP_Y = {
-    "Steady H₂ flux (mmol/(m² s))": lambda k, a: k.steady_flux * 1e3,
-    "Steady H₂ flux (Nm³/(m² h))": lambda k, a: k.steady_flux * NM3_PER_MOL * 3600,
-    "H₂ output (Nm³/h)": lambda k, a: k.steady_flux * NM3_PER_MOL * 3600 * a,
-    "Time lag (s)": lambda k, a: k.time_lag,
-    "Diffusivity (m²/s)": lambda k, a: diffusivity(k.T),
-    "Permeability (mol/(m s Pa^0.5))": lambda k, a: permeability(k.T),
-    "Solubility (mol/(m³ Pa^0.5))": lambda k, a: solubility(k.T),
-    "H₂ pressure in feed (bar)": lambda k, a: k.p_h2 / 1e5,
-    "H₂ in iron, feed side (mol/m³)": lambda k, a: k.c_feed,
+    "Steady H₂ flux": ("H₂ flux", lambda k, a: k.steady_flux),
+    "H₂ output": ("H₂ output", lambda k, a: k.steady_flux * a),
+    "Time lag": ("Time", lambda k, a: k.time_lag),
+    "Diffusivity": ("Diffusivity", lambda k, a: k.D),
+    "Permeability": ("Permeability", lambda k, a: k.P),
+    "Solubility": ("Solubility", lambda k, a: k.S),
+    "H₂ pressure in feed": ("Pressure", lambda k, a: k.p_h2),
+    "H₂ in membrane, feed side": ("Concentration", lambda k, a: k.c_feed),
 }
-# y quantities from the running simulation: label -> f(history array, conditions)
-TIME = "Time (s)"
-TIME_Y = {
-    "Flux out to permeate (mmol/(m² s))": lambda h, k: h[:, 2] * 1e3,
-    "Flux into iron (mmol/(m² s))": lambda h, k: h[:, 1] * 1e3,
-}
-DEPTH = "Depth in iron (µm)"
-DEPTH_Y = ("H₂ in iron (mol/m³)",)
+# y quantities from the running simulation: name -> (unit type, history column)
+TIME = "Time"
+TIME_Y = {"Flux out to permeate": ("H₂ flux", 2), "Flux into membrane": ("H₂ flux", 1)}
+DEPTH = "Depth in membrane"
+DEPTH_Y = {"H₂ in membrane": ("Concentration", None)}
 TYPES = ("Line", "Points", "Line + points", "Bars")
 
 
+def _y_table(x):
+    return {TIME: TIME_Y, DEPTH: DEPTH_Y}.get(x, SWEEP_Y)
+
+
 def y_choices(x):
-    return list({TIME: TIME_Y, DEPTH: DEPTH_Y}.get(x, SWEEP_Y))
+    return list(_y_table(x))
+
+
+def quantities(x, y):
+    """Unit types of the two axes."""
+    x_type = {TIME: "Time", DEPTH: "Thickness"}.get(x) or SWEEPS[x][0]
+    return x_type, _y_table(x)[y][0]
 
 
 def data(x, y, sim, hist, area, n):
-    """Return n (or fewer) x and y values for the chosen quantities."""
+    """Return n (or fewer) x and y values in SI for the chosen quantities."""
     k = sim.cond
     if x == TIME:
         if not hist:
             return np.array([]), np.array([])
         h = np.array(hist)
         h = h[np.unique(np.linspace(0, len(h) - 1, n).astype(int))]
-        return h[:, 0], TIME_Y[y](h, k)
+        return h[:, 0], h[:, TIME_Y[y][1]]
     if x == DEPTH:
         i = np.unique(np.linspace(0, sim.N, n).astype(int))
-        return i / sim.N * k.thickness * 1e6, sim.c[i]
-    lo, hi, log, change = SWEEPS[x]
+        return i / sim.N * k.thickness, sim.c[i]
+    _, lo, hi, log, change = SWEEPS[x]
     xs = np.geomspace(lo, hi, n) if log else np.linspace(lo, hi, n)
-    return xs, np.array([SWEEP_Y[y](change(k, v), area) for v in xs])
+    return xs, np.array([SWEEP_Y[y][1](change(k, v), area) for v in xs])
 
 
 class DiagramDialog(QDialog):
@@ -108,11 +115,10 @@ class DiagramWindow(QWidget):
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.x, self.y, self.kind, self.main = x, y, kind, main
         self.live = x in (TIME, DEPTH)
+        self.log = x in SWEEPS and SWEEPS[x][3]
         self.setWindowTitle(f"{y} vs {x}")
         self.resize(680, 460)
         self.plot = pg.PlotWidget()
-        self.plot.setLabel("bottom", x)
-        self.plot.setLabel("left", y)
         self.plot.showGrid(x=True, y=True, alpha=0.2)
         for side in ("left", "bottom"):
             self.plot.getAxis(side).enableAutoSIPrefix(False)
@@ -125,18 +131,28 @@ class DiagramWindow(QWidget):
             symbol = None if kind == "Line" else "o"
             self.item = self.plot.plot(pen=pen, symbol=symbol, symbolSize=7,
                                        symbolBrush="#d9730d", symbolPen="w")
-            if x in SWEEPS and SWEEPS[x][2]:
+            if self.log:
                 self.plot.setLogMode(x=True)
-                lo, hi = SWEEPS[x][:2]
-                ticks = [m * 10**e for e in range(-3, 6) for m in (1, 2, 5)]
-                self.plot.getAxis("bottom").setTicks(
-                    [[(np.log10(v), f"{v:g}") for v in ticks if lo <= v <= hi]])
+        self.apply_units()
+
+    def apply_units(self):
+        units = self.main.units
+        self.x_type, self.y_type = quantities(self.x, self.y)
+        self.plot.setLabel("bottom", f"{self.x} ({units.name(self.x_type)})")
+        self.plot.setLabel("left", f"{self.y} ({units.name(self.y_type)})")
+        if self.log and self.kind != "Bars":
+            lo, hi = (units.show(self.x_type, v) for v in SWEEPS[self.x][1:3])
+            ticks = [m * 10.0**e for e in range(-9, 9) for m in (1, 2, 5)]
+            self.plot.getAxis("bottom").setTicks(
+                [[(np.log10(v), f"{v:g}") for v in ticks
+                  if lo * 0.999 <= v <= hi * 1.001]])
         self.refresh()
 
     def refresh(self):
         n = {"Line": 200, "Bars": 12}.get(self.kind, 30)
         m = self.main
         xs, ys = data(self.x, self.y, m.sim, m.hist, m.area.value(), n)
+        xs, ys = m.units.show(self.x_type, xs), m.units.show(self.y_type, ys)
         if self.kind == "Bars":      # evenly spaced bars labelled with their x value
             pos = np.arange(len(xs))
             self.item.setOpts(x=pos, height=ys, width=0.7)

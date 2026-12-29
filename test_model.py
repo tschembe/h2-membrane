@@ -1,7 +1,24 @@
 import numpy as np
 import pytest
 
-from model import Conditions, Membrane, diffusivity, permeability, warnings
+from model import IRON, PALLADIUM, Conditions, Material, Membrane, warnings
+
+
+def test_palladium_matches_morreale_and_beats_iron():
+    T = 773.15
+    assert PALLADIUM.permeability(T) == pytest.approx(
+        1.92e-7 * np.exp(-13.81e3 / (8.314462 * T)))
+    assert Conditions(material=PALLADIUM).steady_flux > 50 * Conditions().steady_flux
+    assert not any("iron" in w for w in warnings(Conditions(material=PALLADIUM)))
+
+
+def test_custom_constant_material():
+    k = Conditions(material=Material("X", 1e-8, 0, 2.0, 0))
+    m = Membrane(k)
+    run(m, 15)
+    expected = 1e-8 * 2.0 * (np.sqrt(5e5) - np.sqrt(1e5)) / 100e-6
+    assert m.flux_out == pytest.approx(expected, rel=1e-4)
+    assert k.time_lag == pytest.approx((100e-6) ** 2 / 6e-8)
 
 
 def run(m, lags):
@@ -41,8 +58,8 @@ def test_scaling():
 
 
 def test_literature_magnitude():
-    assert 1e-8 < diffusivity(773.15) < 1e-7
-    assert permeability(773.15) * 1e3 == pytest.approx(1.82e-7, rel=0.01)
+    assert 1e-8 < IRON.diffusivity(773.15) < 1e-7
+    assert IRON.permeability(773.15) * 1e3 == pytest.approx(1.82e-7, rel=0.01)
 
 
 def test_no_h2_or_low_h2_reverses_and_warns():
