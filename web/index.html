@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>H₂ separation through a metal membrane</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="loading" role="status">
+  <h1>H₂ separation through a metal membrane</h1>
+  <p id="status">Loading the model… the first visit takes a few seconds.</p>
+</div>
+
+<div id="app" hidden>
+  <main>
+    <canvas id="view" role="img" aria-label="Animation of gas molecules at the membrane"></canvas>
+    <div id="gas-legend"></div>
+    <div class="plots">
+      <section class="card" id="p-c"></section>
+      <section class="card" id="p-j"></section>
+      <section class="card" id="p-t"></section>
+    </div>
+    <div class="plots" id="diagrams"></div>
+  </main>
+
+  <aside>
+    <button id="open-settings">Settings…</button>
+    <fieldset><legend>Membrane material</legend>
+      <label class="row"><span>Material</span><select id="material"></select></label>
+      <label class="row"><span>Name</span><input id="material-name" maxlength="24"></label>
+      <div id="material-fields"></div>
+      <p class="hint">D = D₀·exp(−E_D/RT), S = S₀·exp(−E_S/RT)<br>
+        Constant value: set the energy to 0.</p>
+    </fieldset>
+    <fieldset><legend>Operating conditions</legend><div id="conditions"></div></fieldset>
+    <fieldset><legend>Feed gas (parts, scaled to 100 %)</legend><div id="feed"></div></fieldset>
+    <fieldset><legend>Simulation</legend>
+      <label class="row"><span>Speed</span>
+        <input id="speed" type="range" min="1" max="10" value="1"><output id="speed-text">1 ×</output></label>
+      <div class="buttons">
+        <button id="play">Pause</button><button id="restart">Restart</button>
+        <button id="export">Export CSV</button></div>
+      <button id="new-diagram">New diagram…</button>
+    </fieldset>
+    <fieldset><legend>Results</legend>
+      <table id="results"></table>
+      <div id="warnings" role="status"></div>
+    </fieldset>
+  </aside>
+</div>
+
+<dialog id="settings"><form method="dialog">
+  <h2>Units</h2>
+  <label class="row"><span>Unit system</span><select id="system"></select></label>
+  <div id="unit-fields"></div>
+  <div class="buttons"><button value="ok">OK</button><button value="cancel">Cancel</button></div>
+</form></dialog>
+
+<dialog id="diagram"><form method="dialog">
+  <h2>New diagram</h2>
+  <label class="row"><span>X axis</span><select id="dx"></select></label>
+  <label class="row"><span>Y axis</span><select id="dy"></select></label>
+  <label class="row"><span>Type of graph</span><select id="dk">
+    <option>Line<option>Points<option>Line + points<option>Bars</select></label>
+  <div class="buttons"><button value="ok">Create</button><button value="cancel">Cancel</button></div>
+</form></dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

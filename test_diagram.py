@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-import diagram as d
+import sweeps as d
 from model import Conditions, Membrane
 
 

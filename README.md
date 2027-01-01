@@ -6,6 +6,17 @@
 `model.py` holds the physics, `app.py` the main window, `diagram.py` the
 "New diagram…" button (choose x, y and graph type). The equations are explained in [MODEL.md](MODEL.md).
 
+## Web version
+
+    web/build.sh                                  # collect the static site in dist/
+    python3 -m http.server -d dist 8000           # try it on http://localhost:8000
+
+The page runs the same `model.py`, `units.py` and `sweeps.py` in the visitor's browser
+with [Pyodide](https://pyodide.org), loaded from the jsDelivr CDN. The server only
+delivers files, so copy `dist/` to any web server, in any folder.
+
+## Model
+
 **Model:** flat metal sheet, Sieverts' law at both faces, 1D Fick diffusion inside.
 The sheet starts in equilibrium with the permeate; the feed opens at t = 0.
 
